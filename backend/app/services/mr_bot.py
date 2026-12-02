@@ -54,7 +54,7 @@ def _local_advice(model: str, evidence: Evidence) -> TriageAdvice:
             "State uncertainty. Use only the supplied observations as facts."
         ),
         "prompt": evidence.model_dump_json(),
-        "options": {"temperature": 0, "num_predict": 350},
+        "options": {"temperature": 0, "num_ctx": 2048, "num_predict": 300},
     }).encode()
     request = Request(
         "http://127.0.0.1:11434/api/generate",

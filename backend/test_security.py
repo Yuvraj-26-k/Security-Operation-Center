@@ -1,3 +1,5 @@
+import io
+import json
 import os
 import unittest
 from datetime import timedelta
@@ -17,7 +19,7 @@ with patch.dict(os.environ, {"SOC_DATABASE_PATH": str(Path(fixture.name) / "test
 from app.models.alert import Alert
 from app.models.user import User
 from app.security.security import create_access_token, hash_password
-from app.services.mr_bot import TriageAdvice
+from app.services.mr_bot import Evidence, TriageAdvice, _local_advice
 
 PASSWORD = "local test password longer than fifteen"
 
@@ -135,6 +137,21 @@ class SecurityTests(unittest.TestCase):
                 with self.client.websocket_connect(route, headers={"Origin": "http://localhost:5173"}) as socket:
                     socket.send_text(token)
                     self.assertEqual(socket.receive_json(), {"type": "authenticated"})
+
+    def test_local_model_transport_validates_structure(self):
+        evidence = Evidence(alert_id=1, event_id=42, severity="high", status="open", mitre_technique=None, risk_score=80)
+        body = {"summary": "Review the event.", "next_checks": ["Check the timestamp."], "missing_evidence": ["Related telemetry"]}
+        wire = io.BytesIO(json.dumps({"response": json.dumps(body)}).encode())
+        with patch("app.services.mr_bot.build_opener") as make_opener:
+            send = make_opener.return_value.open
+            send.return_value = wire
+            self.assertEqual(_local_advice("fixture", evidence).model_dump(), body)
+            request = send.call_args.args[0]
+            self.assertEqual(request.full_url, "http://127.0.0.1:11434/api/generate")
+            payload = json.loads(request.data)
+            self.assertFalse(payload["stream"])
+            self.assertIn("next_checks", payload["format"]["properties"])
+            self.assertEqual(json.loads(payload["prompt"]), evidence.model_dump())
 
     def test_mr_bot_playbook_and_model_payload(self):
         headers = self.auth("analyst")
