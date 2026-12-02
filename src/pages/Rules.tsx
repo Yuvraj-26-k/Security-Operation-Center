@@ -1,3 +1,4 @@
+import client from "../api/client";
 import { useEffect, useState } from "react";
 
 interface DashboardResponse {
@@ -17,8 +18,7 @@ export default function Rules() {
   useEffect(() => {
     const fetchDashboard = async () => {
       try {
-        const response = await fetch("http://localhost:8000/dashboard");
-        const data: DashboardResponse = await response.json();
+        const { data } = await client.get<DashboardResponse>("/dashboard");
 
         const generatedRules: Rule[] = data.top_attack_types.map(
           ([attack, count]) => ({

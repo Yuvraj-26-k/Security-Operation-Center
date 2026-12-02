@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
   ShieldAlert,
@@ -6,6 +6,8 @@ import {
   Filter,
 } from "lucide-react";
 
+import client from "../api/client";
+import MrBotPanel, { type TriageReport } from "../components/MrBotPanel";
 import alertsService from "../services1.0/alerts.service";
 
 type Alert = {
@@ -19,13 +21,41 @@ type Alert = {
 
 export default function Alerts() {
   const [alerts, setAlerts] = useState<Alert[]>([]);
+  const [triage, setTriage] = useState<{
+    alertId: number;
+    report: TriageReport | null;
+    error: boolean;
+  } | null>(null);
+  const activeRequest = useRef<AbortController | null>(null);
+
+  function closeTriage() {
+    activeRequest.current?.abort();
+    activeRequest.current = null;
+    setTriage(null);
+  }
+
+  async function openTriage(alertId: number) {
+    activeRequest.current?.abort();
+    const request = new AbortController();
+    activeRequest.current = request;
+    setTriage({ alertId, report: null, error: false });
+    try {
+      const { data } = await client.get<TriageReport>(`/alerts/${alertId}/triage`, { signal: request.signal, timeout: 30000 });
+      if (!request.signal.aborted) setTriage({ alertId, report: data, error: false });
+    } catch {
+      if (!request.signal.aborted) setTriage({ alertId, report: null, error: true });
+    }
+  }
 
   useEffect(() => {
     loadAlerts();
 
     const timer = setInterval(loadAlerts, 3000);
 
-    return () => clearInterval(timer);
+    return () => {
+      clearInterval(timer);
+      activeRequest.current?.abort();
+    };
   }, []);
 
   async function loadAlerts() {
@@ -119,7 +149,9 @@ export default function Alerts() {
 
       </div>
 
-      <div className="rounded-2xl border border-cyan-500/20 bg-[#111827] p-6">
+      {triage && <MrBotPanel {...triage} onClose={closeTriage} />}
+
+      <div className="overflow-x-auto rounded-2xl border border-cyan-500/20 bg-[#111827] p-6">
 
         <table className="w-full">
 
@@ -133,6 +165,7 @@ export default function Alerts() {
               <th>Hostname</th>
               <th>Status</th>
               <th>Created</th>
+              <th>Investigation</th>
 
             </tr>
 
@@ -175,6 +208,16 @@ export default function Alerts() {
 
                 <td>
                   {new Date(alert.created_at).toLocaleString()}
+                </td>
+                <td>
+                  <button
+                    type="button"
+                    onClick={() => void openTriage(alert.id)}
+                    aria-label={`Triage alert ${alert.id} with Mr Bot`}
+                    className="rounded-lg border border-cyan-300/40 px-3 py-2 text-sm text-cyan-100 hover:bg-cyan-400/10"
+                  >
+                    Triage with Mr Bot
+                  </button>
                 </td>
 
               </tr>

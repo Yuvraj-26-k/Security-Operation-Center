@@ -240,3 +240,31 @@ Interested in
 # ⭐ If you like this project
 
 Give the repository a ⭐ on GitHub.
+
+## Local sign-in and security settings
+
+Start with a fresh database for a new installation. From the `backend` directory, create an administrator locally and start the API:
+
+```powershell
+python -m app.provision_admin analyst-admin analyst-admin@example.com "SOC Administrator"
+python -m uvicorn app.main:app --host 127.0.0.1
+```
+
+The provisioning command prompts for the password. Sign in with that account from the Vite UI. Administrators can create analyst accounts through the authenticated `POST /auth/register` API. Only administrators can delete alerts. The API and live sockets require credentials before exposing telemetry. Browser sessions live in memory, so a page reload requires another sign-in.
+
+- `SOC_DATABASE_PATH` selects the SQLite file. Its default is `sentinelsoc.db` in the backend working directory. Keep local data and environment settings out of Git.
+- `SOC_JWT_SECRET` can hold a unique, high-entropy signing secret of at least 32 bytes. With no value, a single process generates a temporary key and signs everyone out when it restarts. Set the same secret for every worker if you run multiple workers.
+- `SOC_ALLOWED_ORIGINS` accepts a comma-separated list of exact browser origins. Defaults are localhost and 127.0.0.1 on port 5173. Set `VITE_SOC_API_URL` at build time for a different API address. Use HTTPS and WSS when serving traffic beyond loopback.
+- If you reuse a database from an older version, review active accounts and administrator roles before exposing the API. Treat any credentials previously committed to Git as exposed and rotate them.
+
+## Mr Bot alert triage
+
+Open **Alerts** and choose **Triage with Mr Bot** on an alert. It returns a read-only brief with recorded evidence, verification steps, and missing evidence. It does not modify alerts or run commands.
+
+For local AI mode, run Ollama on loopback, set `SOC_MR_BOT_OLLAMA_MODEL` to the name of an installed local model, and restart the backend. The model receives numeric identifiers, severity, status, risk, and a validated MITRE technique. Alert notes, raw event contents, hostnames, IP addresses, and usernames stay out of the prompt. If local AI is unavailable, the panel labels and returns its offline playbook. Review either result before taking action.
+
+## Verify the security controls
+
+From the repository root, run `npm audit` and `npm run build`. From `backend`, install test dependencies with `python -m pip install httpx2 pip-audit`. Run `python -m unittest -v test_security` and `python -m pip_audit -r requirements.txt`.
+
+The targeted review used [OWASP Top 10:2025](https://top10.owasp.org/2025/) and covered access control (A01), configuration (A02), dependency advisories (A03), signing keys (A04), and authentication (A07). Deployment configuration and infrastructure need their own review.

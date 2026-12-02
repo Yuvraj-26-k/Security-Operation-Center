@@ -30,8 +30,8 @@ backend/.venv/
 *.sqlite
 *.sqlite3
 
-# Uncomment the next line if you DON'T want to upload your demo database
-# backend/sentinelsoc.db
+/backend/sentinelsoc.db*
+/backend/app.zip
 
 # -----------------------------
 # Node

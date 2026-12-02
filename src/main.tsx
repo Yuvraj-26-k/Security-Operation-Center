@@ -6,7 +6,6 @@ import App from "./App";
 import "./index.css";
 
 import { AuthProvider } from "./contexts/AuthContext";
-import { DashboardProvider } from "./contexts/DashboardContext";
 
 ReactDOM.createRoot(
   document.getElementById("root")!
@@ -17,11 +16,9 @@ ReactDOM.createRoot(
 
       <AuthProvider>
 
-        <DashboardProvider>
 
-          <App />
+        <App />
 
-        </DashboardProvider>
 
       </AuthProvider>
 

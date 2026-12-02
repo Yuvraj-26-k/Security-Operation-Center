@@ -1,4 +1,4 @@
-import client from "../api/client";
+import client, { getAccessToken, setAccessToken } from "../api/client";
 
 export interface LoginRequest {
   username: string;
@@ -47,10 +47,7 @@ class AuthService {
       }
     );
 
-    localStorage.setItem(
-      "access_token",
-      response.data.access_token
-    );
+    setAccessToken(response.data.access_token);
 
     return response.data;
   }
@@ -75,21 +72,15 @@ class AuthService {
   }
 
   logout() {
-    localStorage.removeItem(
-      "access_token"
-    );
+    setAccessToken(null);
   }
 
   isAuthenticated(): boolean {
-    return !!localStorage.getItem(
-      "access_token"
-    );
+    return !!getAccessToken();
   }
 
   getToken(): string | null {
-    return localStorage.getItem(
-      "access_token"
-    );
+    return getAccessToken();
   }
 }
 

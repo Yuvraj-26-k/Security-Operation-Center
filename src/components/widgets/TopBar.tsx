@@ -8,10 +8,13 @@ import {
   Moon,
 } from "lucide-react";
 
+import { useAuth } from "../../contexts/AuthContext";
+
 import NotificationPanel from "./NotificationBell";
 
 export default function TopBar() {
   const [open, setOpen] = useState(false);
+  const { user, logout } = useAuth();
 
   return (
     <header className="sticky top-0 z-40 mb-8">
@@ -103,7 +106,7 @@ export default function TopBar() {
             <div>
 
               <h3 className="font-semibold text-white">
-                SOC Analyst
+                {user?.full_name}
               </h3>
 
               <div className="flex items-center gap-2">
@@ -111,7 +114,7 @@ export default function TopBar() {
                 <div className="h-2 w-2 animate-pulse rounded-full bg-green-400" />
 
                 <span className="text-xs text-green-400">
-                  Online
+                  {user?.role}
                 </span>
 
               </div>
@@ -122,6 +125,9 @@ export default function TopBar() {
 
         </div>
 
+          <button onClick={logout} className="rounded-lg border border-slate-600 px-3 py-2 text-sm">
+            Sign out
+          </button>
       </div>
 
     </header>

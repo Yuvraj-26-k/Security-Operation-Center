@@ -1,82 +1,59 @@
-type EventCallback = (event: any) => void;
+import { eventsSocketURL, getAccessToken } from "../api/client";
+
+type EventCallback = (event: unknown) => void;
 
 class WebSocketService {
   private socket: WebSocket | null = null;
-
-  private listeners: EventCallback[] = [];
-
+  private listeners = new Set<EventCallback>();
   private reconnectTimer: number | null = null;
 
-  private readonly url =
-    "ws://127.0.0.1:8000/ws/events";
-
   connect() {
-    if (
-      this.socket &&
-      this.socket.readyState === WebSocket.OPEN
-    ) {
-      return;
-    }
+    const token = getAccessToken();
+    if (!token || this.socket) return;
 
-    this.socket = new WebSocket(this.url);
-
-    this.socket.onopen = () => {
-      console.log(
-        "✅ SentinelSOC WebSocket Connected"
-      );
-    };
-
-    this.socket.onmessage = (message) => {
+    const socket = new WebSocket(eventsSocketURL());
+    this.socket = socket;
+    socket.onopen = () => socket.send(token);
+    socket.onmessage = (message) => {
       try {
         const event = JSON.parse(message.data);
-
-        this.listeners.forEach((listener) =>
-          listener(event)
-        );
-      } catch (error) {
-        console.error(error);
+        if (event?.type !== "authenticated") {
+          this.listeners.forEach((listener) => listener(event));
+        }
+      } catch {
+        // An invalid event cannot be rendered by subscribers.
       }
     };
-
-    this.socket.onclose = () => {
-      console.log(
-        "❌ WebSocket Disconnected"
-      );
-
-      this.reconnect();
+    socket.onclose = (event) => {
+      if (this.socket !== socket) return;
+      this.socket = null;
+      if (event.code === 1008) {
+        if (getAccessToken() === token) window.dispatchEvent(new Event("soc:session-expired"));
+        return;
+      }
+      this.reconnectTimer = window.setTimeout(() => {
+        this.reconnectTimer = null;
+        this.connect();
+      }, 3000);
     };
-
-    this.socket.onerror = () => {
-      this.socket?.close();
-    };
-  }
-
-  private reconnect() {
-    if (this.reconnectTimer) {
-      return;
-    }
-
-    this.reconnectTimer = window.setTimeout(() => {
-      this.reconnectTimer = null;
-
-      this.connect();
-    }, 3000);
+    socket.onerror = () => socket.close();
   }
 
   subscribe(callback: EventCallback) {
-    this.listeners.push(callback);
-
+    this.listeners.add(callback);
     return () => {
-      this.listeners = this.listeners.filter(
-        (listener) => listener !== callback
-      );
+      this.listeners.delete(callback);
     };
   }
 
   disconnect() {
-    this.socket?.close();
-
+    if (this.reconnectTimer !== null) {
+      window.clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = null;
+    }
+    const socket = this.socket;
     this.socket = null;
+    socket?.close();
   }
 }
 

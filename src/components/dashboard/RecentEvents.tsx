@@ -76,8 +76,9 @@ export default function RecentEvents() {
   useEffect(() => {
     const unsubscribe =
       websocketService.subscribe((event) => {
+        if (!event || typeof event !== "object" || !("id" in event)) return;
         setEvents((previous) =>
-          [event, ...previous].slice(0, 15)
+          [event as EventItem, ...previous].slice(0, 15)
         );
       });
 

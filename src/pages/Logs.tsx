@@ -1,3 +1,4 @@
+import client from "../api/client";
 import { useEffect, useState } from "react";
 import {
   Search,
@@ -43,8 +44,7 @@ export default function Logs() {
   useEffect(() => {
     const fetchDashboard = async () => {
       try {
-        const response = await fetch("http://localhost:8000/dashboard");
-        const data: DashboardResponse = await response.json();
+        const { data } = await client.get<DashboardResponse>("/dashboard");
 
         setLogs(data.recent_events);
         setOverview({
