@@ -138,6 +138,17 @@ class SecurityTests(unittest.TestCase):
                     socket.send_text(token)
                     self.assertEqual(socket.receive_json(), {"type": "authenticated"})
 
+    def test_missing_sysmon_channel_is_handled(self):
+        import pywintypes
+        from app.sysmon.reader import CHANNEL_NOT_FOUND, SysmonReader
+        source = SysmonReader()
+        missing = pywintypes.error(CHANNEL_NOT_FOUND, "EvtQuery", "Channel missing")
+        with patch("app.sysmon.reader.win32evtlog.EvtQuery", side_effect=missing):
+            with self.assertLogs("app.sysmon.reader", "WARNING") as events:
+                self.assertEqual(source.read(), [])
+                self.assertEqual(source.read(), [])
+            self.assertEqual(len(events.records), 1)
+
     def test_local_model_transport_validates_structure(self):
         evidence = Evidence(alert_id=1, event_id=42, severity="high", status="open", mitre_technique=None, risk_score=80)
         body = {"summary": "Review the event.", "next_checks": ["Check the timestamp."], "missing_evidence": ["Related telemetry"]}
