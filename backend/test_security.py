@@ -89,6 +89,17 @@ class SecurityTests(unittest.TestCase):
         with SessionLocal() as db:
             self.assertFalse(db.query(User).filter_by(username="new-operator").one().is_superuser)
 
+    def test_alert_update_validates_input(self):
+        analyst = self.auth("analyst")
+        for body in ({"status": None}, {"false_positive": None}, {"risk_score": 0}, {"notes": "x" * 1001}):
+            response = self.client.put("/alerts/1", headers=analyst, json=body)
+            self.assertEqual(response.status_code, 422)
+        response = self.client.put("/alerts/1", headers=analyst, json={"status": "Investigating"})
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(response.json()["status"], "Investigating")
+        response = self.client.put("/alerts/1", headers=analyst, json={"status": "Open"})
+        self.assertEqual(response.status_code, 200)
+
     def test_sign_in_is_throttled(self):
         from app.api import auth
         with patch.object(auth, "_login_attempts", auth.OrderedDict()):
