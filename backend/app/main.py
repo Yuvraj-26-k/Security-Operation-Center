@@ -11,7 +11,7 @@ from collections import Counter
 
 from fastapi import Depends
 from fastapi import FastAPI
-from fastapi import WebSocket
+from fastapi import WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
 
@@ -30,6 +30,7 @@ from app.database.db import (
 )
 
 from app.models.event import Event
+from app.security.security import ALLOWED_ORIGINS, authenticate_websocket, get_current_user
 
 
 from app.websocket.manager import manager
@@ -46,11 +47,20 @@ app = FastAPI(
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=ALLOWED_ORIGINS,
+    allow_methods=["GET", "POST", "PUT", "DELETE"],
+    allow_headers=["Authorization", "Content-Type"],
 )
+
+@app.middleware("http")
+async def sensitive_response_headers(request, call_next):
+    response = await call_next(request)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    path = request.url.path
+    if path in {"/events", "/dashboard"} or path.startswith(("/auth/", "/alerts", "/attackmap/")):
+        response.headers["Cache-Control"] = "no-store"
+    return response
+
 
 app.include_router(auth_router)
 app.include_router(alerts_router)
@@ -175,7 +185,7 @@ def health():
     }
 
 
-@app.get("/events")
+@app.get("/events", dependencies=[Depends(get_current_user)])
 def events(
     db: Session = Depends(get_db),
 ):
@@ -197,7 +207,7 @@ def events(
 
 
 
-@app.get("/dashboard")
+@app.get("/dashboard", dependencies=[Depends(get_current_user)])
 def dashboard(
     db: Session = Depends(get_db),
 ):
@@ -209,18 +219,17 @@ async def websocket_events(
     websocket: WebSocket,
 ):
 
-    await manager.connect(
-        websocket
-    )
-
+    lifetime = await authenticate_websocket(websocket)
+    if lifetime is None:
+        return
+    await manager.connect(websocket)
     try:
-
-        while True:
-
-            await websocket.receive_text()
-
-    except Exception:
-
-        manager.disconnect(
-            websocket
-        )
+        async with asyncio.timeout(lifetime):
+            while True:
+                await websocket.receive_text()
+    except TimeoutError:
+        await websocket.close(code=1008)
+    except WebSocketDisconnect:
+        pass
+    finally:
+        manager.disconnect(websocket)

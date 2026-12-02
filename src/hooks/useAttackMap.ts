@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 
 import type { AttackEvent } from "../types/attack";
 
-const WS_URL = "ws://127.0.0.1:8000/ws/events";
+import { eventsSocketURL, getAccessToken } from "../api/client";
 
 function convertToMapPosition(
   latitude: number,
@@ -27,7 +27,10 @@ export default function useAttackMap() {
     connect();
 
     return () => {
-      socketRef.current?.close();
+      if (socketRef.current) {
+        socketRef.current.onclose = null;
+        socketRef.current.close();
+      }
 
       if (reconnectTimer.current !== null) {
         window.clearTimeout(reconnectTimer.current);
@@ -36,17 +39,21 @@ export default function useAttackMap() {
   }, []);
 
   function connect() {
-    const socket = new WebSocket(WS_URL);
+    const token = getAccessToken();
+    if (!token) return;
+    const socket = new WebSocket(eventsSocketURL());
 
     socketRef.current = socket;
 
-    socket.onopen = () => {
-      setConnected(true);
-    };
+    socket.onopen = () => socket.send(token);
 
     socket.onmessage = (message) => {
       try {
         const raw = JSON.parse(message.data);
+        if (raw.type === "authenticated") {
+          setConnected(true);
+          return;
+        }
 
         const source = convertToMapPosition(
           raw.latitude,
@@ -124,8 +131,9 @@ const destination =
       }
     };
 
-    socket.onclose = () => {
+    socket.onclose = (event) => {
       setConnected(false);
+      if (event.code === 1008) return;
 
       reconnectTimer.current = window.setTimeout(() => {
         connect();

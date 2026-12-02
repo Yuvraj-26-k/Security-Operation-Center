@@ -1,9 +1,35 @@
 import { motion } from "framer-motion";
 import { Shield, Lock, User } from "lucide-react";
-import { useNavigate } from "react-router-dom";
+import { Navigate, useNavigate } from "react-router-dom";
+import { useState, type FormEvent } from "react";
+import { useAuth } from "../contexts/AuthContext";
 
 export default function Login() {
   const navigate = useNavigate();
+  const { login, authenticated } = useAuth();
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState("");
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (pending) return;
+    const form = new FormData(event.currentTarget);
+    setPending(true);
+    setError("");
+    try {
+      await login({
+        username: String(form.get("username") ?? "").trim(),
+        password: String(form.get("password") ?? ""),
+      });
+      navigate("/dashboard", { replace: true });
+    } catch {
+      setError("Sign-in failed. Check your credentials and that the SOC backend is running.");
+    } finally {
+      setPending(false);
+    }
+  }
+
+  if (authenticated) return <Navigate to="/dashboard" replace />;
 
   return (
     <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-[#050B14]">
@@ -69,7 +95,7 @@ export default function Login() {
 
           </div>
 
-          <div className="space-y-5">
+          <form className="space-y-5" onSubmit={submit}>
 
             <div className="relative">
 
@@ -80,6 +106,10 @@ export default function Login() {
 
               <input
                 type="text"
+                name="username"
+                aria-label="Operator ID"
+                autoComplete="username"
+                required
                 placeholder="Operator ID"
                 className="w-full rounded-xl border border-cyan-500/20 bg-[#0B1220] py-3 pl-12 pr-4 text-white outline-none transition focus:border-cyan-400"
               />
@@ -95,6 +125,10 @@ export default function Login() {
 
               <input
                 type="password"
+                name="password"
+                aria-label="Password"
+                autoComplete="current-password"
+                required
                 placeholder="Password"
                 className="w-full rounded-xl border border-cyan-500/20 bg-[#0B1220] py-3 pl-12 pr-4 text-white outline-none transition focus:border-cyan-400"
               />
@@ -108,13 +142,14 @@ export default function Login() {
               whileTap={{
                 scale: 0.98,
               }}
-              onClick={() => navigate("/dashboard")}
+              type="submit"
+              disabled={pending}
               className="mt-4 w-full rounded-xl bg-cyan-500 py-3 font-bold text-black transition hover:bg-cyan-400"
             >
-              Authenticate
+              {pending ? "Signing in…" : "Sign in"}
             </motion.button>
-
-          </div>
+            {error && <p role="alert" className="text-sm text-red-300">{error}</p>}
+          </form>
 
           <div className="mt-8 border-t border-cyan-500/10 pt-6">
 
@@ -140,7 +175,7 @@ export default function Login() {
 
                 <span className="h-2 w-2 animate-pulse rounded-full bg-green-400" />
 
-                Secure
+                Sign-in required
 
               </span>
 

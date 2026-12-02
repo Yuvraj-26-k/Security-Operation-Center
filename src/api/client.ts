@@ -1,32 +1,43 @@
 import axios from "axios";
 
-const client = axios.create({
-  baseURL: "http://127.0.0.1:8000",
-  timeout: 10000,
-  headers: {
-    "Content-Type": "application/json",
-  },
-});
+let accessToken: string | null = null;
+
+export function setAccessToken(token: string | null) {
+  accessToken = token;
+}
+
+export function getAccessToken() {
+  return accessToken;
+}
+
+const baseURL = import.meta.env.VITE_SOC_API_URL || "http://127.0.0.1:8000";
+
+export function eventsSocketURL() {
+  const url = new URL(baseURL, window.location.origin);
+  url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
+  url.pathname = url.pathname.replace(/\/$/, "") + "/ws/events";
+  return url.toString();
+}
+
+const client = axios.create({ baseURL, timeout: 10000 });
 
 client.interceptors.request.use((config) => {
-  const token = localStorage.getItem("access_token");
-
-  if (token) {
-    config.headers.Authorization = `Bearer ${token}`;
+  if (accessToken) {
+    config.headers.Authorization = `Bearer ${accessToken}`;
   }
-
   return config;
 });
 
-client.interceptors.response.use(
-  (response) => response,
-  (error) => {
-    if (error.response?.status === 401) {
-      localStorage.removeItem("access_token");
-    }
-
-    return Promise.reject(error);
+client.interceptors.response.use(undefined, (error) => {
+  if (
+    accessToken &&
+    error.response?.status === 401 &&
+    error.config?.headers?.get("Authorization") === `Bearer ${accessToken}`
+  ) {
+    setAccessToken(null);
+    window.dispatchEvent(new Event("soc:session-expired"));
   }
-);
+  return Promise.reject(error);
+});
 
 export default client;

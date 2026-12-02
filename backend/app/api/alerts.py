@@ -8,10 +8,13 @@ from app.database.db import get_db
 from app.models.alert import Alert
 from app.schemas.alert import AlertResponse
 from app.schemas.alert import AlertUpdate
+from app.services.mr_bot import TriageReport, build_triage
+from app.security.security import get_current_user, require_role
 
 router = APIRouter(
     prefix="/alerts",
     tags=["Alerts"],
+    dependencies=[Depends(get_current_user)],
 )
 
 
@@ -55,6 +58,7 @@ def get_alert(
 @router.put(
     "/{alert_id}",
     response_model=AlertResponse,
+    dependencies=[Depends(require_role("Administrator", "SOC Analyst"))],
 )
 def update_alert(
     alert_id: int,
@@ -87,7 +91,7 @@ def update_alert(
     return alert
 
 
-@router.delete("/{alert_id}")
+@router.delete("/{alert_id}", dependencies=[Depends(require_role("Administrator"))])
 def delete_alert(
     alert_id: int,
     db: Session = Depends(get_db),
@@ -111,3 +115,10 @@ def delete_alert(
     return {
         "message": "Alert deleted successfully."
     }
+
+@router.get("/{alert_id}/triage", response_model=TriageReport)
+def triage_alert(alert_id: int, db: Session = Depends(get_db)):
+    alert = db.get(Alert, alert_id)
+    if alert is None:
+        raise HTTPException(status_code=404, detail="Alert not found.")
+    return build_triage(alert)

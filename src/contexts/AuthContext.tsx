@@ -53,7 +53,14 @@ export function AuthProvider({
     useState(true);
 
   useEffect(() => {
+    localStorage.removeItem("access_token");
     initialize();
+    const expire = () => {
+      authService.logout();
+      setUser(null);
+    };
+    window.addEventListener("soc:session-expired", expire);
+    return () => window.removeEventListener("soc:session-expired", expire);
   }, []);
 
   async function initialize() {
@@ -79,11 +86,12 @@ export function AuthProvider({
     credentials: LoginRequest
   ) {
     await authService.login(credentials);
-
-    const currentUser =
-      await authService.me();
-
-    setUser(currentUser);
+    try {
+      setUser(await authService.me());
+    } catch (error) {
+      authService.logout();
+      throw error;
+    }
   }
 
   async function register(

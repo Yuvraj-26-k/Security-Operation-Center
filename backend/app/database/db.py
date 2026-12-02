@@ -1,8 +1,10 @@
-from sqlalchemy import create_engine
+import os
+
+from sqlalchemy import URL, create_engine
 from sqlalchemy.orm import declarative_base
 from sqlalchemy.orm import sessionmaker
 
-DATABASE_URL = "sqlite:///./sentinelsoc.db"
+DATABASE_URL = URL.create("sqlite", database=os.environ.get("SOC_DATABASE_PATH", "./sentinelsoc.db"))
 
 engine = create_engine(
     DATABASE_URL,

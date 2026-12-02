@@ -9,8 +9,6 @@ class ConnectionManager:
         self.active_connections: List[WebSocket] = []
 
     async def connect(self, websocket: WebSocket):
-        await websocket.accept()
-
         if websocket not in self.active_connections:
             self.active_connections.append(websocket)
 

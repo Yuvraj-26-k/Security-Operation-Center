@@ -56,6 +56,7 @@ export function DashboardProvider({
 
     return () => {
       unsubscribe();
+      websocketService.disconnect();
     };
   }, []);
 
